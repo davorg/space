@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Which Way Am I Moving Through Space?</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #151b2f;
+      --panel-2: #1e2640;
+      --text: #f4f7fb;
+      --muted: #aab6cf;
+      --accent: #70e1c8;
+      --warning: #ffd166;
+      --danger: #ff7a90;
+      --border: rgba(255,255,255,.12);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1f2a4a, var(--bg) 55%);
+      color: var(--text);
+    }
+
+    header {
+      padding: 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 {
+      margin: 0 0 .35rem;
+      font-size: clamp(1.6rem, 4vw, 2.6rem);
+      line-height: 1.05;
+    }
+
+    header p {
+      max-width: 70ch;
+      margin: 0;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(320px, 420px) 1fr;
+      min-height: calc(100vh - 107px);
+    }
+
+    aside {
+      padding: 1rem;
+      background: rgba(11,16,32,.78);
+      border-right: 1px solid var(--border);
+      overflow: auto;
+    }
+
+    #map {
+      min-height: 60vh;
+    }
+
+    .card {
+      background: linear-gradient(180deg, var(--panel), var(--panel-2));
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 16px 40px rgba(0,0,0,.25);
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      color: var(--muted);
+      font-size: .95rem;
+    }
+
+    .dot {
+      width: .7rem;
+      height: .7rem;
+      border-radius: 50%;
+      background: var(--warning);
+      box-shadow: 0 0 18px var(--warning);
+    }
+
+    .dot.ok {
+      background: var(--accent);
+      box-shadow: 0 0 18px var(--accent);
+    }
+
+    .big-reading {
+      display: grid;
+      gap: .85rem;
+      margin-top: 1rem;
+    }
+
+    .reading {
+      padding: .85rem;
+      border-radius: .8rem;
+      background: rgba(255,255,255,.06);
+      border: 1px solid var(--border);
+    }
+
+    .label {
+      display: block;
+      color: var(--muted);
+      font-size: .85rem;
+      margin-bottom: .2rem;
+    }
+
+    .value {
+      font-size: clamp(1.5rem, 5vw, 2.4rem);
+      font-weight: 750;
+      letter-spacing: -.03em;
+    }
+
+    .small-value {
+      font-size: 1.1rem;
+      font-weight: 650;
+    }
+
+    button {
+      width: 100%;
+      padding: .85rem 1rem;
+      border: 0;
+      border-radius: .8rem;
+      background: var(--accent);
+      color: #06241d;
+      font-weight: 750;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+
+    button:hover { filter: brightness(1.05); }
+
+    button:disabled {
+      opacity: .65;
+      cursor: wait;
+    }
+
+    .hint, .details {
+      color: var(--muted);
+      line-height: 1.45;
+      font-size: .94rem;
+    }
+
+    .details code {
+      color: var(--text);
+      background: rgba(255,255,255,.08);
+      padding: .1rem .25rem;
+      border-radius: .3rem;
+    }
+
+    .below {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    .above {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .75rem;
+      margin-top: .8rem;
+    }
+
+    label {
+      display: grid;
+      gap: .3rem;
+      color: var(--muted);
+      font-size: .85rem;
+    }
+
+    input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: .65rem;
+      background: rgba(255,255,255,.07);
+      color: var(--text);
+      padding: .65rem;
+      font: inherit;
+    }
+
+    @media (max-width: 850px) {
+      main { grid-template-columns: 1fr; }
+      aside { border-right: 0; border-bottom: 1px solid var(--border); }
+      #map { min-height: 52vh; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Which way am I moving through space?</h1>
+    <p>This prototype combines your motion from Earth’s rotation with Earth’s orbit around the Sun. It deliberately ignores galactic and cosmological motion.</p>
+  </header>
+
+  <main>
+    <aside>
+      <section class="card">
+        <div class="status"><span id="status-dot" class="dot"></span><span id="status">Waiting for location…</span></div>
+        <div class="big-reading">
+          <div class="reading">
+            <span class="label">Face this bearing</span>
+            <div class="value" id="bearing">—</div>
+            <div class="small-value" id="compass">—</div>
+          </div>
+          <div class="reading">
+            <span class="label">Tilt your gaze</span>
+            <div class="value" id="inclination">—</div>
+            <div class="small-value" id="horizon-note">—</div>
+          </div>
+          <div class="reading">
+            <span class="label">Combined speed</span>
+            <div class="value" id="speed">—</div>
+            <div class="small-value">rotation + orbit only</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <button id="locate">Use my current location</button>
+        <p class="hint">Your browser may ask for location permission. The arrow on the map shows the ground bearing only; the inclination is shown separately.</p>
+        <div class="controls">
+          <label>Latitude
+            <input id="lat" inputmode="decimal" placeholder="51.5074">
+          </label>
+          <label>Longitude
+            <input id="lon" inputmode="decimal" placeholder="-0.1278">
+          </label>
+        </div>
+        <p class="hint">You can also enter coordinates manually. Values update every second using the current UTC time.</p>
+      </section>
+
+      <section class="card details">
+        <strong>Model</strong>
+        <p>Velocity = <code>Earth orbital velocity</code> + <code>local rotational velocity</code>.</p>
+        <p>The orbital calculation uses a low-precision solar longitude approximation, which is fine for this playful/educational display but not for spacecraft navigation.</p>
+      </section>
+    </aside>
+
+    <div id="map"></div>
+  </main>
+
+  <script>
+    // Replace YOUR_GOOGLE_MAPS_API_KEY in the script tag at the bottom of this file.
+    // Requires the Google Maps JavaScript API and the geometry library.
+
+    const EARTH_RADIUS_KM = 6378.137;
+    const EARTH_ROTATION_RAD_PER_SEC = 7.2921150e-5;
+    const EARTH_ORBITAL_SPEED_KM_PER_SEC = 29.78;
+    const OBLIQUITY_DEG = 23.4392911;
+
+    let map;
+    let marker;
+    let arrowLine;
+    let currentLat = 51.5074;
+    let currentLon = -0.1278;
+
+    const $ = (id) => document.getElementById(id);
+    const degToRad = (deg) => deg * Math.PI / 180;
+    const radToDeg = (rad) => rad * 180 / Math.PI;
+    const norm360 = (deg) => ((deg % 360) + 360) % 360;
+
+    function initMap() {
+      const london = { lat: currentLat, lng: currentLon };
+      map = new google.maps.Map($("map"), {
+        center: london,
+        zoom: 13,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: true
+      });
+
+      marker = new google.maps.Marker({
+        position: london,
+        map,
+        title: "Observer"
+      });
+
+      arrowLine = new google.maps.Polyline({
+        map,
+        path: [london, london],
+        strokeOpacity: 0.9,
+        strokeWeight: 5,
+        icons: [{
+          icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 5 },
+          offset: "100%"
+        }]
+      });
+
+      $("lat").value = currentLat.toFixed(6);
+      $("lon").value = currentLon.toFixed(6);
+      updateStatus("Using default London location", true);
+      updateLoop();
+      setInterval(updateLoop, 1000);
+    }
+
+    function updateStatus(text, ok = false) {
+      $("status").textContent = text;
+      $("status-dot").classList.toggle("ok", ok);
+    }
+
+    function julianDate(date) {
+      return date.getTime() / 86400000 + 2440587.5;
+    }
+
+    function gmstDegrees(date) {
+      const jd = julianDate(date);
+      const d = jd - 2451545.0;
+      const t = d / 36525.0;
+      return norm360(280.46061837 + 360.98564736629 * d + 0.000387933 * t * t - (t * t * t) / 38710000);
+    }
+
+    function sunEclipticLongitudeDegrees(date) {
+      // Low-precision NOAA-style approximation.
+      const jd = julianDate(date);
+      const n = jd - 2451545.0;
+      const L = norm360(280.460 + 0.9856474 * n);
+      const g = degToRad(norm360(357.528 + 0.9856003 * n));
+      return norm360(L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g));
+    }
+
+    function vectorAdd(a, b) {
+      return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+    }
+
+    function dot(a, b) {
+      return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    function magnitude(v) {
+      return Math.sqrt(dot(v, v));
+    }
+
+    function compassPoint(deg) {
+      const points = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+      return points[Math.round(deg / 22.5) % 16];
+    }
+
+    function calculateDirection(latDeg, lonDeg, date = new Date()) {
+      const lat = degToRad(latDeg);
+      const lst = degToRad(norm360(gmstDegrees(date) + lonDeg));
+
+      const east = [-Math.sin(lst), Math.cos(lst), 0];
+      const north = [-Math.sin(lat) * Math.cos(lst), -Math.sin(lat) * Math.sin(lst), Math.cos(lat)];
+      const up = [Math.cos(lat) * Math.cos(lst), Math.cos(lat) * Math.sin(lst), Math.sin(lat)];
+
+      const rotationSpeed = EARTH_ROTATION_RAD_PER_SEC * EARTH_RADIUS_KM * Math.cos(lat);
+      const rotationalVelocity = east.map(component => component * rotationSpeed);
+
+      const sunLon = sunEclipticLongitudeDegrees(date);
+      const earthOrbitalVelocityLon = degToRad(norm360(sunLon - 90));
+      const eps = degToRad(OBLIQUITY_DEG);
+
+      const orbitalUnit = [
+        Math.cos(earthOrbitalVelocityLon),
+        Math.sin(earthOrbitalVelocityLon) * Math.cos(eps),
+        Math.sin(earthOrbitalVelocityLon) * Math.sin(eps)
+      ];
+      const orbitalVelocity = orbitalUnit.map(component => component * EARTH_ORBITAL_SPEED_KM_PER_SEC);
+
+      const totalVelocity = vectorAdd(rotationalVelocity, orbitalVelocity);
+
+      const e = dot(totalVelocity, east);
+      const n = dot(totalVelocity, north);
+      const u = dot(totalVelocity, up);
+
+      const bearing = norm360(radToDeg(Math.atan2(e, n)));
+      const inclination = radToDeg(Math.atan2(u, Math.sqrt(e * e + n * n)));
+      const speedKmh = magnitude(totalVelocity) * 3600;
+
+      return { bearing, inclination, speedKmh };
+    }
+
+    function updateLoop() {
+      const lat = Number.parseFloat($("lat").value);
+      const lon = Number.parseFloat($("lon").value);
+
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+        updateStatus("Enter valid latitude/longitude", false);
+        return;
+      }
+
+      currentLat = lat;
+      currentLon = lon;
+
+      const result = calculateDirection(currentLat, currentLon);
+      const bearingText = `${result.bearing.toFixed(1)}°`;
+      const inclinationText = `${result.inclination >= 0 ? "+" : ""}${result.inclination.toFixed(1)}°`;
+
+      $("bearing").textContent = bearingText;
+      $("compass").textContent = compassPoint(result.bearing);
+      $("inclination").textContent = inclinationText;
+      $("horizon-note").innerHTML = result.inclination >= 0
+        ? `<span class="above">above the horizon</span>`
+        : `<span class="below">below your local horizon</span>`;
+      $("speed").textContent = `${Math.round(result.speedKmh).toLocaleString("en-GB")} km/h`;
+
+      if (map && marker && arrowLine) {
+        const start = { lat: currentLat, lng: currentLon };
+        const end = google.maps.geometry.spherical.computeOffset(start, 1200, result.bearing);
+        marker.setPosition(start);
+        arrowLine.setPath([start, end]);
+      }
+    }
+
+    $("locate").addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        updateStatus("Browser geolocation is not available", false);
+        return;
+      }
+
+      $("locate").disabled = true;
+      updateStatus("Requesting location…", false);
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          currentLat = position.coords.latitude;
+          currentLon = position.coords.longitude;
+          $("lat").value = currentLat.toFixed(6);
+          $("lon").value = currentLon.toFixed(6);
+          map.setCenter({ lat: currentLat, lng: currentLon });
+          updateStatus("Using your current location", true);
+          $("locate").disabled = false;
+          updateLoop();
+        },
+        (error) => {
+          updateStatus(error.message || "Location permission was denied", false);
+          $("locate").disabled = false;
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+      );
+    });
+
+    [$("lat"), $("lon")].forEach(input => {
+      input.addEventListener("input", updateLoop);
+    });
+
+    window.initMap = initMap;
+  </script>
+
+  <script async defer src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDqwl5qj6Bk3eqP2BnDQMDIfY4oSw9PoWA&libraries=geometry&callback=initMap"></script>
+</body>
+</html>
+
